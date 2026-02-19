@@ -45,10 +45,10 @@ export function ActivityCard({
         </div>
         <div className="activity-actions">
           <button type="button" className="ghost-button" onClick={onToggleDetails}>
-            {detailsOpen ? 'Hide details' : 'Details'}
+            {detailsOpen ? 'Hide JSON' : 'View JSON'}
           </button>
           <button type="button" className="ghost-button" onClick={onOpenInspector}>
-            Inspector
+            Open Inspector
           </button>
         </div>
       </div>

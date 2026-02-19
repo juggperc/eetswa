@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import type { IpcRendererEvent } from 'electron';
 import { IPC_CHANNELS } from '@shared/ipc/contracts';
 import type {
   AntigravityProxyStatus,
@@ -12,7 +13,8 @@ import type {
   SaveSkillRequest,
   SettingsEnvelope,
   SkillDescriptor,
-  UpdateSettingsRequest
+  UpdateSettingsRequest,
+  WindowCommand
 } from '@shared/ipc/contracts';
 import type { RouteDecision } from '@shared/agent/types';
 
@@ -55,7 +57,15 @@ const bridge = {
   listMcpTools: (): Promise<McpToolDescriptor[]> => ipcRenderer.invoke(IPC_CHANNELS.listMcpTools),
 
   callMcpTool: (request: McpToolCallRequest): Promise<McpToolCallResult> =>
-    ipcRenderer.invoke(IPC_CHANNELS.callMcpTool, request)
+    ipcRenderer.invoke(IPC_CHANNELS.callMcpTool, request),
+
+  onWindowCommand: (listener: (command: WindowCommand) => void): (() => void) => {
+    const wrapped = (_event: IpcRendererEvent, command: WindowCommand) => listener(command);
+    ipcRenderer.on(IPC_CHANNELS.windowCommand, wrapped);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.windowCommand, wrapped);
+    };
+  }
 };
 
 contextBridge.exposeInMainWorld('eetswa', bridge);

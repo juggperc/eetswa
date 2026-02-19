@@ -20,6 +20,12 @@ type AntigravityModelsResponse = {
   data?: Array<{ id: string }>;
 };
 
+const REQUEST_TIMEOUT_MS = 15_000;
+
+function normalizeBaseUrl(baseUrl: string): string {
+  return baseUrl.replace(/\/$/, '');
+}
+
 function toAnthropicMessages(messages: ChatMessage[]) {
   return messages
     .filter((message) => message.role !== 'system')
@@ -69,8 +75,39 @@ export class AntigravityProviderClient implements ProviderClient {
     return headers;
   }
 
+  private buildConnectionError(operation: string, error: unknown): Error {
+    const reason =
+      error instanceof Error
+        ? error.message
+        : typeof error === 'string'
+          ? error
+          : 'Unknown network error';
+
+    return new Error(
+      `Cannot reach Antigravity at ${normalizeBaseUrl(
+        this.baseUrl
+      )} while ${operation}. Start the proxy and verify Base URL/port. Details: ${reason}`
+    );
+  }
+
+  private async request(path: string, init?: RequestInit): Promise<Response> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+    try {
+      return await fetch(`${normalizeBaseUrl(this.baseUrl)}${path}`, {
+        ...init,
+        signal: controller.signal
+      });
+    } catch (error) {
+      throw this.buildConnectionError(`requesting ${path}`, error);
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
   async chat(request: ModelRequest): Promise<ModelResponse> {
-    const response = await fetch(`${this.baseUrl.replace(/\/$/, '')}/v1/messages`, {
+    const response = await this.request('/v1/messages', {
       method: 'POST',
       headers: this.buildHeaders(),
       body: JSON.stringify({
@@ -109,7 +146,7 @@ export class AntigravityProviderClient implements ProviderClient {
   }
 
   async listModels(): Promise<string[]> {
-    const response = await fetch(`${this.baseUrl.replace(/\/$/, '')}/v1/models`, {
+    const response = await this.request('/v1/models', {
       headers: this.buildHeaders()
     });
 
@@ -126,7 +163,7 @@ export class AntigravityProviderClient implements ProviderClient {
     const start = Date.now();
 
     try {
-      const response = await fetch(`${this.baseUrl.replace(/\/$/, '')}/health`, {
+      const response = await this.request('/health', {
         headers: this.buildHeaders()
       });
 

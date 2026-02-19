@@ -31,6 +31,7 @@ type ConnectionState = {
 type OrchestratorState = {
   input: string;
   messages: MessageBlock[];
+  isRunning: boolean;
   lastDecision: RouteDecision | null;
   lastRawOutput: string | null;
   stages: TaskExecutionStage[];
@@ -65,6 +66,13 @@ type OrchestratorState = {
   sendPrompt: () => Promise<void>;
 };
 
+function normalizeErrorMessage(raw: string): string {
+  return raw
+    .replace(/^Error invoking remote method '[^']+':\s*/i, '')
+    .replace(/^Error:\s*/i, '')
+    .trim();
+}
+
 function createMessage(role: MessageBlock['role'], content: string): MessageBlock {
   return {
     id: `msg_${role}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -81,6 +89,7 @@ async function fetchProviderModels(): Promise<ProviderModelsResult> {
 export const useOrchestratorStore = create<OrchestratorState>((set, get) => ({
   input: '',
   messages: [],
+  isRunning: false,
   lastDecision: null,
   lastRawOutput: null,
   stages: [],
@@ -235,12 +244,17 @@ export const useOrchestratorStore = create<OrchestratorState>((set, get) => ({
   },
 
   clearConversation: () => {
+    if (get().isRunning) {
+      return;
+    }
+
     set({
       messages: [],
       lastDecision: null,
       lastRawOutput: null,
       stages: [],
       warnings: [],
+      input: '',
       activity: {
         status: 'idle',
         title: 'Manager Agent is standing by.'
@@ -249,6 +263,10 @@ export const useOrchestratorStore = create<OrchestratorState>((set, get) => ({
   },
 
   sendPrompt: async () => {
+    if (get().isRunning) {
+      return;
+    }
+
     const prompt = get().input.trim();
     if (!prompt) {
       return;
@@ -258,6 +276,7 @@ export const useOrchestratorStore = create<OrchestratorState>((set, get) => ({
 
     set((state) => ({
       input: '',
+      isRunning: true,
       messages: [...state.messages, userMessage],
       activity: {
         status: 'routing',
@@ -289,6 +308,7 @@ export const useOrchestratorStore = create<OrchestratorState>((set, get) => ({
       const assistantMessage = createMessage('assistant', result.output);
 
       set((state) => ({
+        isRunning: false,
         messages: [...state.messages, assistantMessage],
         lastDecision: result.decision,
         lastRawOutput: result.output,
@@ -304,14 +324,22 @@ export const useOrchestratorStore = create<OrchestratorState>((set, get) => ({
         }
       }));
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Task failed unexpectedly.';
-      set({
+      const rawMessage = error instanceof Error ? error.message : 'Task failed unexpectedly.';
+      const message = normalizeErrorMessage(rawMessage);
+      const assistantMessage = createMessage(
+        'assistant',
+        `Execution failed.\n\n${message}\n\nReview settings or inspector details and try again.`
+      );
+
+      set((state) => ({
+        isRunning: false,
+        messages: [...state.messages, assistantMessage],
         activity: {
           status: 'error',
           title: 'Execution failed.',
           detail: message
         }
-      });
+      }));
     }
   }
 }));

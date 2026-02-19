@@ -11,6 +11,7 @@ type Props = {
   activeProvider: ProviderId;
   skillsCount: number;
   mcpToolCount: number;
+  isRunning: boolean;
   onNewThread: () => void;
   onOpenSettings: () => void;
   onOpenInspector: () => void;
@@ -27,6 +28,7 @@ export function SideRail({
   activeProvider,
   skillsCount,
   mcpToolCount,
+  isRunning,
   onNewThread,
   onOpenSettings,
   onOpenInspector
@@ -34,10 +36,11 @@ export function SideRail({
   return (
     <aside className="nav-rail">
       <div className="nav-header">
-        <p className="nav-brand">eetswa</p>
+        <p className="nav-brand">Workspace</p>
+        <span className="provider-chip">{PROVIDER_LABELS[activeProvider]}</span>
       </div>
 
-      <button type="button" className="nav-primary" onClick={onNewThread}>
+      <button type="button" className="nav-primary" onClick={onNewThread} disabled={isRunning} title="New Thread (⌘N)">
         New Thread
       </button>
 
@@ -55,8 +58,8 @@ export function SideRail({
 
       <section className="thread-section">
         <div className="thread-section-header">
-          <span>Recent Threads</span>
-          <span className="provider-chip">{PROVIDER_LABELS[activeProvider]}</span>
+          <span>Recent</span>
+          <span>{threads.length}</span>
         </div>
 
         <div className="thread-list">

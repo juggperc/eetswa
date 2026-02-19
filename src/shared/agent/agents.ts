@@ -1,10 +1,10 @@
 import type { Agent, ModelCatalog } from './types';
 
 export const DEFAULT_MODEL_CATALOG: ModelCatalog = {
-  manager: 'anthropic/claude-3.5-haiku',
-  architect: 'anthropic/claude-4.6-opus',
-  builder: 'openai/gpt-5.3-codex-preview',
-  reasoner: 'thudm/glm-5-9b-reasoning'
+  manager: 'anthropic/claude-haiku-4.5',
+  architect: 'anthropic/claude-opus-4.6',
+  builder: 'openai/gpt-5.2-codex',
+  reasoner: 'google/gemini-2.5-pro'
 };
 
 export type AgentSet = {

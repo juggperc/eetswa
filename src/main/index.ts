@@ -1,9 +1,10 @@
 import path from 'node:path';
-import { app, BrowserWindow, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, Menu, ipcMain, shell } from 'electron';
 import type {
   McpToolCallRequest,
   RunTaskRequest,
-  SaveSkillRequest
+  SaveSkillRequest,
+  WindowCommand
 } from '@shared/ipc/contracts';
 import type { UpdateSettingsRequest } from '@shared/ipc/contracts';
 import { IPC_CHANNELS } from '@shared/ipc/contracts';
@@ -23,6 +24,162 @@ let skillRegistry: SkillRegistry;
 let mcpRuntime: McpRuntime;
 let settingsStore: SettingsStore;
 let antigravityRuntime: AntigravityProxyRuntime;
+
+function sendWindowCommand(command: WindowCommand): void {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    return;
+  }
+
+  mainWindow.webContents.send(IPC_CHANNELS.windowCommand, command);
+}
+
+function installAppMenu(): void {
+  const template: Electron.MenuItemConstructorOptions[] = [
+    ...(process.platform === 'darwin'
+      ? [
+          {
+            label: app.name,
+            submenu: [
+              { role: 'about' as const },
+              { type: 'separator' },
+              {
+                label: 'Settings...',
+                accelerator: 'CmdOrCtrl+,',
+                click: () => sendWindowCommand('open-settings')
+              },
+              { type: 'separator' },
+              { role: 'services' as const },
+              { type: 'separator' },
+              { role: 'hide' as const },
+              { role: 'hideOthers' as const },
+              { role: 'unhide' as const },
+              { type: 'separator' },
+              { role: 'quit' as const }
+            ]
+          } as Electron.MenuItemConstructorOptions
+        ]
+      : []),
+    {
+      label: 'File',
+      submenu: [
+        {
+          label: 'New Thread',
+          accelerator: 'CmdOrCtrl+N',
+          click: () => sendWindowCommand('new-thread')
+        },
+        { type: 'separator' },
+        {
+          label: 'Dispatch Prompt',
+          accelerator: 'CmdOrCtrl+Enter',
+          click: () => sendWindowCommand('send-prompt')
+        },
+        { type: 'separator' },
+        { role: 'close' as const }
+      ]
+    },
+    {
+      label: 'Edit',
+      submenu: [
+        { role: 'undo' as const },
+        { role: 'redo' as const },
+        { type: 'separator' },
+        { role: 'cut' as const },
+        { role: 'copy' as const },
+        { role: 'paste' as const },
+        { role: 'selectAll' as const }
+      ]
+    },
+    {
+      label: 'View',
+      submenu: [
+        {
+          label: 'Focus Composer',
+          accelerator: 'CmdOrCtrl+L',
+          click: () => sendWindowCommand('focus-composer')
+        },
+        {
+          label: 'Toggle Inspector',
+          accelerator: 'CmdOrCtrl+I',
+          click: () => sendWindowCommand('toggle-inspector')
+        },
+        { type: 'separator' },
+        { role: 'reload' as const },
+        { role: 'forceReload' as const },
+        { role: 'toggleDevTools' as const },
+        { type: 'separator' },
+        { role: 'resetZoom' as const },
+        { role: 'zoomIn' as const },
+        { role: 'zoomOut' as const },
+        { type: 'separator' },
+        { role: 'togglefullscreen' as const }
+      ]
+    },
+    {
+      label: 'Agent',
+      submenu: [
+        {
+          label: 'Dispatch Prompt',
+          accelerator: 'CmdOrCtrl+Enter',
+          click: () => sendWindowCommand('send-prompt')
+        },
+        {
+          label: 'New Thread',
+          accelerator: 'Shift+CmdOrCtrl+N',
+          click: () => sendWindowCommand('new-thread')
+        },
+        { type: 'separator' },
+        {
+          label: 'Refresh Skills and MCP Tools',
+          accelerator: 'CmdOrCtrl+Shift+T',
+          click: () => sendWindowCommand('refresh-tooling')
+        },
+        {
+          label: 'Refresh Provider Models',
+          accelerator: 'CmdOrCtrl+Shift+M',
+          click: () => sendWindowCommand('refresh-provider-models')
+        },
+        {
+          label: 'Test Active Provider',
+          accelerator: 'CmdOrCtrl+Shift+P',
+          click: () => sendWindowCommand('test-provider')
+        },
+        { type: 'separator' },
+        {
+          label: 'Refresh Antigravity Status',
+          click: () => sendWindowCommand('refresh-antigravity')
+        },
+        {
+          label: 'Start Antigravity Proxy',
+          click: () => sendWindowCommand('start-antigravity')
+        },
+        {
+          label: 'Stop Antigravity Proxy',
+          click: () => sendWindowCommand('stop-antigravity')
+        },
+        {
+          label: 'Open Antigravity Dashboard',
+          click: () => sendWindowCommand('open-antigravity-dashboard')
+        }
+      ]
+    },
+    {
+      label: 'Window',
+      submenu: [
+        { role: 'minimize' as const },
+        { role: 'zoom' as const },
+        ...(process.platform === 'darwin'
+          ? [
+              { type: 'separator' as const },
+              { role: 'front' as const },
+              { role: 'window' as const }
+            ]
+          : [])
+      ]
+    }
+  ];
+
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
 
 function getAntigravityConfig(settings: AppSettings): AntigravityProxyRuntimeConfig {
   return {
@@ -200,6 +357,7 @@ async function bootstrap(): Promise<void> {
 
   orchestrator = new ManagerOrchestrator(() => settingsStore.get(), process.env.OPENROUTER_API_KEY);
   registerIpcHandlers();
+  installAppMenu();
 
   mainWindow = createMainWindow();
 

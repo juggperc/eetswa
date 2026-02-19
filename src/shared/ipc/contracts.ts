@@ -16,8 +16,25 @@ export const IPC_CHANNELS = {
   updateSettings: 'settings:update',
   resetSettings: 'settings:reset',
   listMcpTools: 'mcp:list-tools',
-  callMcpTool: 'mcp:call-tool'
+  callMcpTool: 'mcp:call-tool',
+  windowCommand: 'window:command'
 } as const;
+
+export type WindowCommand =
+  | 'new-thread'
+  | 'open-settings'
+  | 'toggle-settings'
+  | 'open-inspector'
+  | 'toggle-inspector'
+  | 'focus-composer'
+  | 'send-prompt'
+  | 'refresh-tooling'
+  | 'refresh-provider-models'
+  | 'test-provider'
+  | 'refresh-antigravity'
+  | 'start-antigravity'
+  | 'stop-antigravity'
+  | 'open-antigravity-dashboard';
 
 export interface RunTaskRequest {
   prompt: string;

@@ -62,17 +62,17 @@ export interface AppSettingsPatch {
 }
 
 export const DEFAULT_ANTIGRAVITY_MODEL_CATALOG: ModelCatalog = {
-  manager: 'claude-sonnet-4-5-thinking',
+  manager: 'claude-sonnet-4-6-thinking',
   architect: 'claude-opus-4-6-thinking',
-  builder: 'claude-sonnet-4-5-thinking',
+  builder: 'claude-sonnet-4-6-thinking',
   reasoner: 'gemini-3-pro-high[1m]'
 };
 
 export const DEFAULT_OPENAI_COMPATIBLE_MODEL_CATALOG: ModelCatalog = {
-  manager: 'gpt-4.1-mini',
+  manager: 'gpt-5-mini',
   architect: 'gpt-5',
   builder: 'gpt-5-codex',
-  reasoner: 'o3-mini'
+  reasoner: 'o3'
 };
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {

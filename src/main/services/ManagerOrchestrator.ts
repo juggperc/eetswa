@@ -16,6 +16,8 @@ const MANAGER_SYSTEM_PROMPT = [
   'If a user request needs a custom script and no tool exists, propose creating a skill.'
 ].join(' ');
 
+const NETWORK_PRECHECK_TIMEOUT_MS = 4_500;
+
 type SettingsProvider = () => Promise<AppSettings>;
 
 export class ManagerOrchestrator {
@@ -80,6 +82,41 @@ export class ManagerOrchestrator {
     }
 
     return [];
+  }
+
+  private async isAntigravityReachable(settings: AppSettings): Promise<boolean> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), NETWORK_PRECHECK_TIMEOUT_MS);
+
+    try {
+      const response = await fetch(`${settings.antigravity.baseUrl.replace(/\/$/, '')}/health`, {
+        signal: controller.signal
+      });
+      return response.ok;
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  private formatExecutionError(settings: AppSettings, error: unknown): string {
+    const message = error instanceof Error ? error.message : 'Task failed unexpectedly.';
+
+    if (settings.activeProvider === 'antigravity') {
+      if (/fetch failed|cannot reach antigravity|econnrefused|enotfound|aborted/i.test(message)) {
+        return [
+          `Antigravity is unreachable at ${settings.antigravity.baseUrl}.`,
+          'Start the proxy, verify Base URL/port in Settings, then run "Test Active Provider".',
+          '',
+          `Details: ${message}`
+        ].join('\n');
+      }
+
+      return [`Antigravity request failed.`, '', message].join('\n');
+    }
+
+    return message;
   }
 
   async routeTask(request: RunTaskRequest) {
@@ -175,7 +212,31 @@ export class ManagerOrchestrator {
       };
     }
 
-    const primary = await this.runStage(settings, decision.primaryAgent, 'primary', request.prompt);
+    if (settings.activeProvider === 'antigravity') {
+      const reachable = await this.isAntigravityReachable(settings);
+      if (!reachable) {
+        return {
+          decision,
+          output: [
+            `Antigravity is unreachable at ${settings.antigravity.baseUrl}.`,
+            'Start the proxy in Settings and run "Test Active Provider" before dispatching.'
+          ].join('\n'),
+          stages,
+          warnings: [
+            ...warnings,
+            'Antigravity proxy health check failed before task execution.'
+          ]
+        };
+      }
+    }
+
+    let primary: { stage: TaskExecutionStage; output: string };
+
+    try {
+      primary = await this.runStage(settings, decision.primaryAgent, 'primary', request.prompt);
+    } catch (error) {
+      throw new Error(this.formatExecutionError(settings, error));
+    }
 
     stages.push(primary.stage);
 

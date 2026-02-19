@@ -8,7 +8,7 @@ describe('AgentRouter', () => {
     const decision = router.routePrompt('Build a TypeScript React component for chat history.');
 
     expect(decision.primaryAgent.role).toBe('builder');
-    expect(decision.primaryAgent.model).toBe('openai/gpt-5.3-codex-preview');
+    expect(decision.primaryAgent.model).toBe('openai/gpt-5.2-codex');
   });
 
   it('routes optimization prompts to Reasoner with Builder support', () => {
